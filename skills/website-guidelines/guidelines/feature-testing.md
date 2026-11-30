@@ -60,8 +60,16 @@ claude plugin install chrome-devtools-mcp@chrome-devtools-plugins
 
 Load the `chrome-devtools-mcp:chrome-devtools` skill first (and
 `chrome-devtools-mcp:a11y-debugging` for accessibility). Test on an instance that
-runs the change: ask the user for its URL (local server or runbot build) and how
-to log in; never guess credentials.
+runs the change. Ask the user which one:
+
+- a local server already running on a database (its URL);
+- or permission to start one on a local database: a new database with the
+  modules the change touches, never an existing one the user did not name. Stop
+  the server when done;
+- or a runbot build of the branch.
+
+Log in with `admin` / `admin`, the default on local and runbot databases; ask the
+user only if it fails.
 
 | Check | How |
 | --- | --- |
