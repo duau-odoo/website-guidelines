@@ -1,0 +1,9 @@
+{
+  "name": "website-guidelines",
+  "description": "Odoo website team coding guidelines for reviewing and preparing PRs in website, website_*, html_builder, html_editor and design-themes, with a semgrep pre-check and browser testing through chrome-devtools-mcp.",
+  "author": {
+    "name": "Odoo website team"
+  },
+  "repository": "https://github.com/duau-odoo/website-guidelines",
+  "keywords": ["odoo", "website", "html_builder", "code-review", "guidelines"]
+}

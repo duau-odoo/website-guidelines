@@ -1,0 +1,14 @@
+{
+  "name": "odoo-website",
+  "description": "Claude Code plugins of the Odoo website team.",
+  "owner": {
+    "name": "Odoo website team"
+  },
+  "plugins": [
+    {
+      "name": "website-guidelines",
+      "source": "./",
+      "description": "Odoo website team coding guidelines, semgrep pre-check and browser testing for PR reviews."
+    }
+  ]
+}

@@ -1,0 +1,585 @@
+# Mechanical part of website-guidelines. Run on the diff only (see SKILL.md).
+# WARNING: likely violation. INFO: pointer, read the code and judge.
+# Each message starts with the guideline file and section it comes from.
+# Semgrep does not parse XML templates or SCSS usefully: those rules are regexes.
+# Maintenance: never edit this file during a review (report a false hit as a rule
+# to narrow). Test a changed rule on a bad and a good example first; semgrep skips
+# tests/ directories it finds itself, so pass the files explicitly. In zsh an
+# unquoted $FILES is one argument: pipe the file list through xargs.
+rules:
+# --- javascript.md
+- id: js-element-without-el-suffix
+  languages: [javascript]
+  severity: INFO
+  message: "javascript.md > Variable naming: an element ends with El, a collection with Els"
+  patterns:
+    - pattern-either:
+      - pattern: const $V = $X.querySelector(...);
+      - pattern: let $V = $X.querySelector(...);
+      - pattern: const $V = $X.closest(...);
+      - pattern: let $V = $X.closest(...);
+    - metavariable-regex:
+        metavariable: $V
+        regex: '^(?!.*El$)'
+
+- id: js-elements-without-els-suffix
+  languages: [javascript]
+  severity: INFO
+  message: "javascript.md > Variable naming: a collection of elements ends with Els"
+  patterns:
+    - pattern-either:
+      - pattern: const $V = $X.querySelectorAll(...);
+      - pattern: let $V = $X.querySelectorAll(...);
+      - pattern: const $V = [...$X.querySelectorAll(...)];
+    - metavariable-regex:
+        metavariable: $V
+        regex: '^(?!.*Els$)'
+
+- id: js-negative-boolean-name
+  languages: [regex]
+  severity: INFO
+  message: "javascript.md > Variable naming: use a positive boolean name (isVisible, not isNotVisible)"
+  paths:
+    include: ["*.js"]
+  pattern-regex: '\b(const|let|var)\s+(isNot|hasNo|hasNot|isNo|shouldNot|wasNot|canNot|doesNot)[A-Z]\w*'
+
+- id: js-plugin-id-format
+  languages: [regex]
+  severity: WARNING
+  message: "javascript.md > Builder plugins: the id is the class name in lowerCamelCase without 'Plugin'"
+  paths:
+    include: ["*.js"]
+  pattern-regex: 'static id = "([A-Z]\w*|\w*Plugin)"'
+
+- id: js-builder-action-before-plugin
+  languages: [regex]
+  severity: WARNING
+  message: "javascript.md > Builder plugins: the plugin class comes first in its file, BuilderAction classes at the end"
+  paths:
+    include: ["*.js"]
+  pattern-regex: 'class \w+ extends BuilderAction\b[\s\S]*?\nexport class \w+ extends Plugin\b|class \w+ extends BuilderAction\b[\s\S]*?\nclass \w+ extends Plugin\b'
+
+- id: js-comment-too-long
+  languages: [regex]
+  severity: WARNING
+  message: "javascript.md > Comments length: wrap comments at 80 characters, hard limit 100"
+  paths:
+    include: ["*.js"]
+  pattern-regex: '(?m)^(?=.{101,}$)\s*(//|\*|/\*\*)'
+
+- id: js-container-variant
+  languages: [regex]
+  severity: INFO
+  message: "javascript.md > Query every possible state: a container can also be .container-fluid or .o_container_small"
+  paths:
+    include: ["*.js"]
+    exclude: ["**/static/tests/**"]
+  pattern-regex: '(["''`])(?![^"''`\n]*(container-fluid|o_container_small))[^"''`\n]*\.container(?![-\w])[^"''`\n]*\1'
+
+- id: js-plugin-document-query
+  languages: [javascript]
+  severity: WARNING
+  message: "javascript.md > Use the edited page's window and document: reach the edited content through this.editable"
+  patterns:
+    - pattern-inside: |
+        class $C extends Plugin { ... }
+    - pattern-either:
+      - pattern: this.document.querySelector(...)
+      - pattern: this.document.querySelectorAll(...)
+
+- id: js-plugin-global-window
+  languages: [javascript]
+  severity: INFO
+  message: "javascript.md > Use the edited page's window and document: edited content uses this.window / el.ownerDocument, not the editor's window/document"
+  patterns:
+    - pattern-inside: |
+        class $C extends Plugin { ... }
+    - pattern-either:
+      - pattern: window.getComputedStyle(...)
+      - pattern: document.querySelector(...)
+      - pattern: document.querySelectorAll(...)
+
+- id: js-lower-module-names-higher
+  languages: [regex]
+  severity: INFO
+  message: "javascript.md > Lower-level modules never name higher-level ones: use the generic concept or a resource the owning module fills"
+  paths:
+    include: ["**/html_editor/**", "**/html_builder/**"]
+  pattern-regex: '\b(website_[a-z_]+|mass_mailing[a-z_]*|s_popup|website_cookies_bar)\b'
+
+# --- tests.md
+- id: test-manual-click
+  languages: [javascript]
+  severity: WARNING
+  message: "tests.md > Hoot tests: use await contains(selector).click() instead of querying and clicking by hand"
+  paths:
+    include: ["**/static/tests/**"]
+  patterns:
+    - pattern-either:
+      - pattern: queryOne(...).click()
+      - pattern: click(queryOne(...))
+      - pattern: |
+          $EL.click();
+          await animationFrame();
+    - pattern-not: |
+        await contains(...).$M(...);
+        await animationFrame();
+
+- id: test-animationframe-after-contains
+  languages: [javascript]
+  severity: INFO
+  message: "tests.md > Hoot tests: contains() already waits for the animation frame"
+  paths:
+    include: ["**/static/tests/**"]
+  pattern: |
+    await contains(...).$M(...);
+    await animationFrame();
+
+- id: test-new-tour
+  languages: [javascript]
+  severity: INFO
+  message: "tests.md > Tours: prefer a Hoot test unless this is a real flow (navigation, backend interaction)"
+  pattern: registry.category("web_tour.tours").add(...)
+
+# --- python.md
+- id: py-request-in-model
+  languages: [python]
+  severity: WARNING
+  message: "python.md > Keep models independent of the HTTP request: resolve it in the controller or ir.http and pass it down"
+  paths:
+    include: ["**/models/**"]
+    exclude: ["**/ir_http.py"]
+  pattern-either:
+    - pattern: request.env
+    - pattern: request.website
+    - pattern: request.httprequest
+    - pattern: request.session
+
+- id: py-controller-import-in-model
+  languages: [regex]
+  severity: WARNING
+  message: "python.md > Keep models independent of the HTTP request: a model imports a controller"
+  paths:
+    include: ["**/models/**"]
+  pattern-regex: 'from odoo\.addons\.\w+\.controllers'
+
+- id: py-first-website-fallback
+  languages: [python]
+  severity: WARNING
+  message: "python.md > Read the current website from the environment: fall back to host_id / base.default_website, never to the first website"
+  paths:
+    exclude: ["**/tests/**"]
+  pattern-either:
+    - pattern: $E['website'].search([], limit=1)
+    - pattern: $E['website'].search([])[0]
+    - pattern: $E['website'].search([], limit=1, ...)
+
+- id: py-get-current-website
+  languages: [python]
+  severity: WARNING
+  message: "python.md > Read the current website from the environment: self.env.website, not get_current_website()"
+  pattern: $X.get_current_website(...)
+
+- id: py-website-route-in-web
+  languages: [python]
+  severity: WARNING
+  message: "python.md > Respect the module dependency graph: website=True belongs to a route overridden in website"
+  paths:
+    include: ["**/addons/web/**"]
+  pattern: |
+    @http.route(..., website=True, ...)
+    def $F(...): ...
+
+- id: py-query-in-loop
+  languages: [python]
+  severity: INFO
+  message: "python.md: batch queries, search/read/write the whole recordset outside the loop"
+  paths:
+    exclude: ["**/tests/**"]
+  patterns:
+    - pattern-inside: |
+        for $V in $L:
+            ...
+    - pattern-either:
+      - pattern: $M.search(...)
+      - pattern: $M.search_count(...)
+      - pattern: $M.read(...)
+      - pattern: $M.create(...)
+
+- id: py-public-route
+  languages: [python]
+  severity: INFO
+  message: "python.md > Think about who can call a route: what does a logged-out user get from this public route?"
+  pattern: |
+    @http.route(..., auth="public", ...)
+    def $F(...): ...
+
+# --- css.md
+- id: css-gutter-literal
+  languages: [regex]
+  severity: INFO
+  message: "css.md > Use variables, not hardcoded values: container/row/column spacing uses $grid-gutter-width"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^\s*(padding|margin)(-[a-z-]+)?\s*:[^;\n]*\b(15|30)px'
+
+- id: css-zindex-literal
+  languages: [regex]
+  severity: WARNING
+  message: "css.md > Use variables, not hardcoded values: base z-index on a variable ($zindex-modal + offset)"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^\s*z-index\s*:\s*\d{3,}'
+
+- id: css-has
+  languages: [regex]
+  severity: INFO
+  message: "css.md > Precise selectors: avoid :has(), toggle a class instead; if unavoidable, make it very precise"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: ':has\('
+
+- id: css-calc
+  languages: [regex]
+  severity: INFO
+  message: "css.md > Precise selectors: avoid calc() when possible, compute in JS and expose a CSS variable"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '\bcalc\('
+
+- id: css-not-has-empty
+  languages: [regex]
+  severity: WARNING
+  message: "css.md > Precise selectors: use :empty instead of :not(:has(> *))"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: ':not\(:has\(>\s*\*\)\)'
+
+- id: css-hyphen-class
+  languages: [regex]
+  severity: INFO
+  message: "css.md > Class naming: custom classes are snake_case (o_..., s_<snippet>_...), hyphens are for Bootstrap"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^[^/\n]*\.(o|s)-[a-z][\w-]*[^\n]*\{'
+
+- id: css-no-space-before-brace
+  languages: [regex]
+  severity: WARNING
+  message: "css.md > File format: a space between the selector and {"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^\s*[.#&%a-z\[:*>][^{}\n;]*[^\s#{]\{'
+
+- id: css-two-space-indent
+  languages: [regex]
+  severity: INFO
+  message: "css.md > File format: 4-space indentation"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^(  |      )[^ \n]'
+
+- id: css-empty-nesting
+  languages: [regex]
+  severity: INFO
+  message: "css.md > File format: levels without their own rules go on one selector line"
+  paths:
+    include: ["*.scss"]
+  pattern-regex: '\{[ \t]*\n[ \t]*[^{};\n/@$-][^{};\n]*\{[ \t]*\n[ \t]*[^{};\n/@$-][^{};\n]*\{'
+
+- id: css-longhand
+  languages: [regex]
+  severity: INFO
+  message: "css.md > File format: use the shorthand property (margin, padding) instead of several sides"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '(?m)^\s*(margin|padding)-(top|bottom|left|right)\s*:[^{}]*?^\s*\1-(?!\2)(top|bottom|left|right)\s*:'
+
+- id: css-display-flex-snippet
+  languages: [regex]
+  severity: INFO
+  message: "css.md > Avoid flex when not needed: the layout is usually possible without it"
+  paths:
+    include: ["**/snippets/**"]
+  pattern-regex: 'display\s*:\s*(inline-)?flex'
+
+# --- accessibility.md
+- id: a11y-outline-none
+  languages: [regex]
+  severity: WARNING
+  message: "accessibility.md > Keyboard and focus: keep a visible focus indicator, adjust it with an offset instead of removing it"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: '\boutline\s*:\s*(none|0)\b'
+
+- id: a11y-clickable-div
+  languages: [regex]
+  severity: INFO
+  message: "accessibility.md > Semantic HTML first: an action is a <button>, navigation an <a href>, not a clickable <div>/<span>"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<(div|span)\b[^>]*\bt-on-click\b'
+
+- id: a11y-link-as-button
+  languages: [regex]
+  severity: INFO
+  message: "accessibility.md > Semantic HTML first: a link with href=\"#\" that triggers an action should be a <button>"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<a\b[^>]*\bhref="#"[^>]*\bt-on-click\b|<a\b[^>]*\bt-on-click\b[^>]*\bhref="#"'
+
+- id: a11y-autofocus
+  languages: [regex]
+  severity: INFO
+  message: "accessibility.md > Keyboard and focus: avoid autofocus"
+  paths:
+    include: ["*.xml"]
+    exclude: ["**/html_builder/**", "**/html_editor/**"]  # builder UI is backend
+  pattern-regex: '(?<=\s)autofocus\b(?!\s*=\s*"(0|false)")'
+
+# --- xml.md
+- id: xml-missing-declaration
+  languages: [regex]
+  severity: WARNING
+  message: "xml.md > File and template basics: start the file with <?xml version=\"1.0\" encoding=\"utf-8\"?>"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '\A(?!\s*<\?xml)\s*<'
+
+- id: xml-closing-bracket-own-line
+  languages: [regex]
+  severity: WARNING
+  message: "xml.md > Line breaks and attributes: the closing > or /> stays on the last attribute's line"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '(?m)^[ \t]*/?>[ \t]*$'
+
+- id: xml-first-attribute-own-line
+  languages: [regex]
+  severity: WARNING
+  message: "xml.md > Line breaks and attributes: the first attribute stays on the tag's line"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<[\w.:-]+[ \t]*\n[ \t]*[\w.:@-]+='
+
+- id: xml-custom-class-not-first
+  languages: [regex]
+  severity: INFO
+  message: "xml.md > Custom classes first: put o_/s_ classes before Bootstrap ones"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '\sclass="(?:[a-z][a-z0-9-]*\s+)+(o|s)_(?!grid_mode|grid_item|translate_inline|cc\b|cc\d|colored_level|snippet_(mobile_|desktop_)?invisible)[a-z]'
+
+- id: xml-snippet-call-without-string
+  languages: [regex]
+  severity: INFO
+  message: "xml.md > Calling snippets: give t-snippet-call a string, or the snippet is named 'Block' in the sidebar (not needed at the root of a snippet variant template)"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<t\b(?![^>]*\bstring=)[^>]*\bt-snippet-call="[^"]*"[^>]*>'
+
+- id: xml-tcall-snippet
+  languages: [regex]
+  severity: INFO
+  message: "xml.md > Calling snippets: a snippet is called with t-snippet-call (t-call misses the snippet attributes)"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '\bt-call="website\.s_[a-z0-9_]+"'
+
+# --- snippets.md
+- id: snippet-grid-row-alignment
+  languages: [regex]
+  severity: WARNING
+  message: "snippets.md > Grid layout: a grid row has only row o_grid_mode, no justify-*/align-* classes"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: 'class="(?=[^"]*\bo_grid_mode\b)[^"]*\b(justify-content|align-items|align-content)-\w+'
+
+- id: snippet-grid-item-padding-class
+  languages: [regex]
+  severity: WARNING
+  message: "snippets.md > Grid layout: grid item padding comes from --grid-item-padding-x/y, not pt*/pb* classes"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: 'class="(?=[^"]*\bo_grid_item\b)[^"]*\b(pt|pb|py)\d+\b'
+
+- id: snippet-grid-item-missing-classes
+  languages: [regex]
+  severity: WARNING
+  message: "snippets.md > Grid layout: a grid item has col-lg-*, g-col-lg-* and g-height-* matching its grid-area, and a z-index"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<[a-z]+\b[^>]*class="(?=[^"]*\bo_grid_item\b)(?![^"]*\bg-height-\d)[^"]*"[^>]*>|<[a-z]+\b[^>]*class="(?=[^"]*\bo_grid_item\b)(?![^"]*\bg-col-lg-\d)[^"]*"[^>]*>|<[a-z]+\b[^>]*class="[^"]*\bo_grid_item\b[^"]*"(?![^>]*z-index)[^>]*>'
+
+- id: snippet-bootstrap-color-class
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Colors: use the color presets (o_cc*) or the builder's color option, not Bootstrap color classes"
+  paths:
+    include: ["**/snippets/**/*.xml", "**/theme_*/**/*.xml"]
+  pattern-regex: 'class="[^"]*\b(bg-(white|black|dark|light|primary|secondary)|text-(white|black|dark|light))\b'
+
+- id: snippet-button-translate-inline
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Buttons: buttons get o_translate_inline"
+  paths:
+    include: ["**/snippets/**/*.xml"]
+  pattern-regex: '<a\b[^>]*class="(?![^"]*\bo_translate_inline\b)[^"]*\bbtn\b[^"]*"'
+
+- id: snippet-asset-name
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Snippet SCSS assets: name the asset '<Snippet Name> 00N SCSS'"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<asset\b[^>]*\bid="[\w.]*s_\w+_\d{3}_scss"(?![^>]*\bname="[^"]* \d{3} SCSS")[^>]*>'
+
+- id: snippet-col12-with-col-lg
+  languages: [regex]
+  severity: WARNING
+  message: "snippets.md > Write markup the builder can edit: never col-12 next to col-lg-*"
+  paths:
+    include: ["*.xml"]
+    exclude: ["**/static/**"]  # Owl templates are not snippet markup
+  pattern-regex: 'class="[^"]*\bcol-12\b[^"]*\bcol-lg-\d+|class="[^"]*\bcol-lg-\d+[^"]*\bcol-12\b'
+
+- id: snippet-text-center-on-wrapper
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Write markup the builder can edit: alignment is an inline text-align on each text element, not on a wrapper"
+  paths:
+    include: ["*.xml"]
+    exclude: ["**/static/**"]  # Owl templates are not snippet markup
+  pattern-regex: 'class="[^"]*\b(col-lg-\d+|o_grid_item|card-body|container)\b[^"]*\btext-center\b|class="[^"]*\btext-center\b[^"]*\b(col-lg-\d+|o_grid_item|card-body|container)\b'
+
+- id: snippet-br-in-heading
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Write markup the builder can edit: vertical spacing is a sibling <p><br/></p>, not a <br/> inside a heading"
+  paths:
+    include: ["**/snippets/**/*.xml", "**/theme_*/**/*.xml"]
+  pattern-regex: '<h[1-6]\b[^>]*>\s*<br\s*/?>|<br\s*/?>\s*</h[1-6]>'
+
+- id: snippet-text-columns
+  languages: [regex]
+  severity: INFO
+  message: "snippets.md > Write markup the builder can edit: layout uses a regular row with Bootstrap columns, not o_text_columns"
+  paths:
+    include: ["**/snippets/**/*.xml", "**/theme_*/**/*.xml"]
+  pattern-regex: 'class="[^"]*\bo_text_columns\b'
+
+# --- translations.md
+- id: tr-t-template-literal
+  languages: [regex]
+  severity: WARNING
+  message: "translations.md > Translatable strings in JavaScript: a template literal in _t extracts a wrong term; use placeholders (_t(\"Hello %s\", name))"
+  paths:
+    include: ["*.js"]
+  pattern-regex: '\b_t\(\s*`[^`]*\$\{'
+
+- id: tr-t-non-literal
+  languages: [javascript]
+  severity: WARNING
+  message: "translations.md > Translatable strings in JavaScript: _t only extracts a string literal as first argument"
+  pattern-either:
+    - patterns:
+      - pattern: _t($X, ...)
+      - pattern-not: _t("...", ...)
+      - pattern-not: _t(`...`, ...)
+    - pattern: '_t($C ? $A : $B, ...)'
+
+- id: tr-t-concatenation
+  languages: [javascript]
+  severity: INFO
+  message: "translations.md > Translatable strings in JavaScript: do not build a sentence from translated fragments; use one _t with placeholders"
+  pattern-either:
+    - pattern: _t(...) + $X
+    - pattern: $X + _t(...)
+
+- id: tr-js-plain-ui-string
+  languages: [regex]
+  severity: INFO
+  message: "translations.md > Translatable strings in Owl templates: a user-visible string in JS is wrapped in _t"
+  paths:
+    include: ["**/static/src/**/*.js"]
+  pattern-regex: '\b(label|title|tooltip|placeholder|addItemTitle|description)\s*:\s*"[A-Z][a-z]+(\s[a-zA-Z]+)*"'
+
+- id: tr-component-literal-prop
+  languages: [regex]
+  severity: WARNING
+  message: "translations.md > Translatable strings in Owl templates: literal text on a component prop uses prop.translate=\"...\" (a string inside a JS expression is not translated)"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: '<[A-Z][\w.]*\b[^>]*\s(label|title|tooltip|placeholder|titleActive|iconImgAlt|addItemTitle|unselectBtnTitle|defaultMessage|message|nullText)="[^"]*''[A-Z][a-z][^''"]*'''
+
+- id: tr-py-fstring
+  languages: [regex]
+  severity: WARNING
+  message: "translations.md > Translatable strings in Python: an f-string in _() is not extracted; pass the values as placeholders"
+  paths:
+    include: ["*.py"]
+  pattern-regex: '(\b_|\._|\b_lt)\(\s*f["'']'
+
+- id: tr-py-format-outside
+  languages: [python]
+  severity: WARNING
+  message: "translations.md > Translatable strings in Python: values go in the call (_(\"%(name)s\", name=x)), not through % or .format()"
+  pattern-either:
+    - pattern: _("...") % $X
+    - pattern: $E._("...") % $X
+    - pattern: _("...").format(...)
+    - pattern: $E._("...").format(...)
+    - pattern: _("..." % $X)
+    - pattern: $E._("..." % $X)
+    - pattern: _("...".format(...))
+    - pattern: $E._("...".format(...))
+
+- id: tr-py-bare-underscore-in-model
+  languages: [python]
+  severity: INFO
+  message: "translations.md > Translatable strings in Python: in models prefer self.env._(...), which uses the environment's language"
+  paths:
+    include: ["**/models/**"]
+  pattern: _("...", ...)
+
+- id: tr-link-in-sentence
+  languages: [regex]
+  severity: INFO
+  message: "translations.md > Sentences in website templates: a link inside a sentence gets o_translate_inline, or the sentence splits into several terms"
+  paths:
+    include: ["**/views/**/*.xml", "**/theme_*/**/*.xml"]
+  pattern-regex: '<(p|h[1-6]|li|span|small)\b[^>]*>[^<]*[A-Za-z]{2}[^<]*<a\b(?![^>]*\bo_translate_inline\b)[^>]*>'
+
+- id: tr-framework-marker
+  languages: [regex]
+  severity: WARNING
+  message: "translations.md > Translate mode: this marker is added by the framework, do not write it in a template"
+  paths:
+    include: ["*.xml"]
+  pattern-regex: 'data-oe-translation-(state|source-sha)|\bo_translatable_(attribute|text)\b|\bo_translation_select\b|\bo_savable_attribute\b'
+
+- id: tr-nowrap
+  languages: [regex]
+  severity: INFO
+  message: "translations.md > Long translations: nowrap on translatable text breaks the layout in longer languages"
+  paths:
+    include: ["*.scss", "*.css"]
+  pattern-regex: 'white-space\s*:\s*nowrap'
+
+# --- themes.md
+- id: theme-plain-attachment
+  languages: [regex]
+  severity: WARNING
+  message: "themes.md > Theme images: theme images are theme.ir.attachment records"
+  paths:
+    include: ["**/theme_*/**/*.xml"]
+  pattern-regex: 'model="ir\.attachment"'
+
+- id: theme-hamburger-without-autohide
+  languages: [regex]
+  severity: WARNING
+  message: "themes.md > Theme Python: enabling website.template_header_hamburger also needs website.no_autohide_menu"
+  paths:
+    include: ["**/theme_*/models/**/*.py"]
+  pattern-regex: '\A(?![\s\S]*no_autohide_menu)[\s\S]*?website\.template_header_hamburger'
