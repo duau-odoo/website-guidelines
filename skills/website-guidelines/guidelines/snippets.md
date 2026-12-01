@@ -71,10 +71,10 @@ so a user can recreate and edit every part of it with the options:
   wrapper go one per line in the XML. An unwrapped button drags the paragraphs
   with it when aligned, and a column holding only text nodes gives users nowhere
   to write a paragraph.
-- Vertical spacing is a sibling `<p><br/></p>`, never a `<br/>` inside a heading
-  or a content paragraph: the empty paragraph keeps the editor's hint, and a
-  `<br/>` sharing a paragraph with text makes that paragraph take the title's
-  style when removed.
+- Vertical spacing is a sibling `<p><br/></p>`, not a `<br/>` added at the start
+  or end of a heading or a content paragraph to make space: the empty paragraph
+  keeps the editor's hint, and a `<br/>` sharing a paragraph with text makes that
+  paragraph take the title's style when removed.
 - Font-size classes (`display-2-fs`, `h2-fs`) go on the `<h*>` or `<p>` itself, not
   on a `<span>` added to carry them.
 - Columns are sized with `col-lg-*`; a smaller-breakpoint class (`col-6`) is added

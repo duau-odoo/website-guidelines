@@ -456,7 +456,7 @@ rules:
 - id: snippet-br-in-heading
   languages: [regex]
   severity: INFO
-  message: "snippets.md > Write markup the builder can edit: vertical spacing is a sibling <p><br/></p>, not a <br/> inside a heading"
+  message: "snippets.md > Write markup the builder can edit: vertical spacing is a sibling <p><br/></p>, not a <br/> at the start or end of a heading"
   paths:
     include: ["**/snippets/**/*.xml", "**/theme_*/**/*.xml"]
   pattern-regex: '<h[1-6]\b[^>]*>\s*<br\s*/?>|<br\s*/?>\s*</h[1-6]>'

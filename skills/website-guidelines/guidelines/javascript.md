@@ -74,6 +74,9 @@ resources = { dummy_selectors: ".o_dummy_no_save" };
 const exclude = this.getResource("dummy_selectors").join(", ");
 ```
 
+A list of selectors is joined into one selector with `", "` (comma and space),
+not `","`.
+
 # Lower-level modules never name higher-level ones
 
 Code and comments in a lower-level module (html_editor, html_builder, website) do
@@ -85,14 +88,18 @@ owning module fills. html_builder must work without website.
 # Change the page only from a user action or a start-time migration
 
 The edited page changes only from an explicit user step (a drop handler, an
-action). Migrations of legacy content run in a builder plugin's `setup` when the
-editor starts. Nothing writes to the edited DOM when an option component starts
-(`setup`, an `onWillStart` prefill) or in `cleanForSave`.
+action). Nothing writes to the edited DOM when an option component starts
+(`setup`, an `onWillStart` prefill). Migrations of legacy content run in a
+builder plugin's `setup` when the editor starts, not in `cleanForSave`.
 
 A change without a user action surprises the user and is not tied to any history
 step, so undo misbehaves, and it changes how a block renders the moment the user
 selects it. Migrating in `cleanForSave` is too late: the user already worked on
 unmigrated content. At editor start, nothing is marked dirty.
+
+This rule is about migrations and option components. It does not forbid
+`cleanForSave` from removing what should not be saved (editor-only markup, an
+element left empty by the user).
 
 # Derive option state with useDomState
 
